@@ -1,4 +1,5 @@
-from fastapi import FastAPI
+from typing import Optional
+from fastapi import FastAPI, Body
 
 app = FastAPI()
 
@@ -24,10 +25,22 @@ def retrieve_cost_by_id(idNumber: int):
 
 
 @app.post("/newcost")
-def post_new_cost(idNumber: int, description: str, amount: float):
+def post_new_cost(idNumber: int = Body(), description: str = Body(), amount: float = Body()):
     for item in costList:
         if item["id"] == idNumber:
             return {}
     new_item = {"id": idNumber, "description": description, "amount": amount}
     costList.append(new_item)
     return new_item
+
+
+@app.put("/editcost")
+def update_cost(idNumber: int = Body(), description: Optional[str] = Body(None), amount: Optional[float] = Body(None)):
+    for item in costList:
+        if item["id"] == idNumber:
+            if description is not None:
+                item["description"] = description
+            if amount is not None:
+                item["amount"] = amount
+            return item
+    return {}
