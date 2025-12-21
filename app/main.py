@@ -1,25 +1,17 @@
-from typing import Optional
+from typing import List
 from fastapi import FastAPI, Body, HTTPException, status
+from app.data_store import costs_list, generate_new_id
+from app.schemas import ExpenseResponseSchema, ExpenseCreateSchema, ExpenseUpdateSchema
 
 app = FastAPI()
 
-costs_list = [
 
-]
-
-
-def generate_new_id():
-    if len(costs_list) == 0:
-        return 1
-    return max(item["id"] for item in costs_list) + 1
-
-
-@app.get("/costs", status_code=status.HTTP_200_OK)
+@app.get("/costs", status_code=status.HTTP_200_OK, response_model=List[ExpenseResponseSchema])
 def retrieve_costs_list():
     return costs_list
 
 
-@app.get("/costs/{cost_id}", status_code=status.HTTP_200_OK)
+@app.get("/costs/{cost_id}", status_code=status.HTTP_200_OK, response_model=ExpenseResponseSchema)
 def retrieve_cost_by_id(cost_id: int):
     for item in costs_list:
         if item["id"] == cost_id:
@@ -30,22 +22,22 @@ def retrieve_cost_by_id(cost_id: int):
     )
 
 
-@app.post("/costs", status_code=status.HTTP_201_CREATED)
-def post_new_cost(description: str = Body(), amount: float = Body()):
+@app.post("/costs", status_code=status.HTTP_201_CREATED, response_model=ExpenseResponseSchema)
+def post_new_cost(expense: ExpenseCreateSchema):
     cost_id = generate_new_id()
-    new_item = {"id": cost_id, "description": description, "amount": amount}
+    new_item = {"id": cost_id, "description": expense.description, "amount": expense.amount}
     costs_list.append(new_item)
     return new_item
 
 
-@app.put("/costs", status_code=status.HTTP_200_OK)
-def update_cost(cost_id: int = Body(), description: Optional[str] = Body(None), amount: Optional[float] = Body(None)):
+@app.put("/costs", status_code=status.HTTP_200_OK, response_model=ExpenseResponseSchema)
+def update_cost(expense: ExpenseUpdateSchema,cost_id: int = Body()):
     for item in costs_list:
         if item["id"] == cost_id:
-            if description is not None:
-                item["description"] = description
-            if amount is not None:
-                item["amount"] = amount
+            if expense.description is not None:
+                item["description"] = expense.description
+            if expense.amount is not None:
+                item["amount"] = expense.amount
             return item
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cost not found")
 
