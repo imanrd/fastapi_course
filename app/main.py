@@ -1,51 +1,46 @@
 from typing import List
 from fastapi import FastAPI, Body, HTTPException, status
-from app.data_store import costs_list, generate_new_id
+from app.store import CostStore
 from app.schemas import ExpenseResponseSchema, ExpenseCreateSchema, ExpenseUpdateSchema
 
 app = FastAPI()
 
+store = CostStore()
+
 
 @app.get("/costs", status_code=status.HTTP_200_OK, response_model=List[ExpenseResponseSchema])
 def retrieve_costs_list():
-    return costs_list
+    return store.get_all()
 
 
 @app.get("/costs/{cost_id}", status_code=status.HTTP_200_OK, response_model=ExpenseResponseSchema)
 def retrieve_cost_by_id(cost_id: int):
-    for item in costs_list:
-        if item["id"] == cost_id:
-            return item
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Cost not found"
-    )
+    item = store.find(cost_id)
+    if not item:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Cost not found"
+        )
+    return item
 
 
 @app.post("/costs", status_code=status.HTTP_201_CREATED, response_model=ExpenseResponseSchema)
 def post_new_cost(expense: ExpenseCreateSchema):
-    cost_id = generate_new_id()
-    new_item = {"id": cost_id, "description": expense.description, "amount": expense.amount}
-    costs_list.append(new_item)
-    return new_item
+    item_dict = expense.model_dump()
+    item = store.add(item_dict)
+    return item
 
 
-@app.put("/costs", status_code=status.HTTP_200_OK, response_model=ExpenseResponseSchema)
-def update_cost(expense: ExpenseUpdateSchema,cost_id: int = Body()):
-    for item in costs_list:
-        if item["id"] == cost_id:
-            if expense.description is not None:
-                item["description"] = expense.description
-            if expense.amount is not None:
-                item["amount"] = expense.amount
-            return item
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cost not found")
+@app.put("/costs/{cost_id}", status_code=status.HTTP_200_OK, response_model=ExpenseResponseSchema)
+def update_cost(cost_id: int, expense: ExpenseUpdateSchema):
+    item = store.update(cost_id, expense.model_dump())
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cost not found")
+    return item
 
 
 @app.delete("/delete/{cost_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_cost(cost_id: int):
-    for item in costs_list:
-        if item["id"] == cost_id:
-            costs_list.remove(item)
-            return
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cost not found")
+    if not store.delete(cost_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cost not found")
+    return

@@ -1,14 +1,3 @@
-costs_list = [
-
-]
-
-
-def generate_new_id():
-    if len(costs_list) == 0:
-        return 1
-    return max(item["id"] for item in costs_list) + 1
-
-
 class CostStore:
     def __init__(self):
         self.items = []
